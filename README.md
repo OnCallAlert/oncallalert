@@ -57,6 +57,28 @@ For this to work, allow **Notifications** and **Full-screen notifications** for 
 
 OnCallAlert runs as one container with a PostgreSQL database (16 or newer, with the `pgcrypto` extension; the server tries to enable it on first start).
 
+### Fastest: Docker Compose or Helm
+
+Docker Compose (server and PostgreSQL, first admin created for you; needs Compose v2.23+):
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/OnCallAlert/oncallalert/main/deploy/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/OnCallAlert/oncallalert/main/deploy/env.example -o .env
+# edit .env: PUBLIC_URL, ADMIN_EMAIL, ADMIN_PASSWORD, DB_PASSWORD, ENCRYPTION_KEY
+docker compose up -d
+```
+
+Kubernetes (Helm 3):
+
+```bash
+helm repo add oncallalert https://oncallalert.github.io/oncallalert
+helm show values oncallalert/oncallalert > values.yaml
+# edit values.yaml: publicUrl, admin.email, admin.password
+helm install oncallalert oncallalert/oncallalert -f values.yaml
+```
+
+Details, HTTPS, upgrades and backups: https://oncallalert.dev/docs#quick-start and https://oncallalert.dev/docs#helm. Prefer to run everything yourself with your own PostgreSQL? Use the steps below.
+
 ### 1. Start the server
 
 Create an empty database, then run the image. Replace the placeholder values with your own.

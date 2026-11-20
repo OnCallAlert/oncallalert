@@ -1,0 +1,92 @@
+# OnCallAlert: production quick start (server + PostgreSQL).
+# Usage: download .env from https://raw.githubusercontent.com/OnCallAlert/oncallalert/main/deploy/env.example, edit the values, then: docker compose up -d
+# Docs: https://oncallalert.dev/docs#quick-start
+
+x-oncallalert: &oncallalert
+  image: oncallalert/oncallalert:${ONCALLALERT_TAG:-latest}
+  environment: &oncallalert-env
+    ONCALLALERT_DB_URL: postgres://oncallalert:${DB_PASSWORD:?Set DB_PASSWORD in .env}@postgres:5432/oncallalert?sslmode=disable
+    ONCALLALERT_PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL in .env}
+    ONCALLALERT_DATA_ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY in .env}
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp]
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: '5'}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: oncallalert
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_DB: oncallalert
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U oncallalert -d oncallalert]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: '5'}
+
+  # One-shot: applies database migrations before the server starts.
+  migrate:
+    <<: *oncallalert
+    command: [/usr/bin/oncallalert, migrate]
+    restart: 'no'
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  oncallalert:
+    <<: *oncallalert
+    restart: unless-stopped
+    ports:
+      - '${BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:-8080}:8080'
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  # One-shot: creates the first administrator from ADMIN_* in .env.
+  # Exits non-zero (harmlessly) if that user already exists on later runs.
+  create-admin:
+    <<: *oncallalert
+    command:
+      - /usr/bin/oncallalert
+      - add-user
+      - --admin
+      - --user=${ADMIN_USER:-admin}
+      - --email=${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
+      - --pass=${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+    restart: 'no'
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  # Optional automatic HTTPS: docker compose --profile tls up -d
+  # Set DOMAIN in .env, point its DNS at this host, and set BIND_ADDRESS=127.0.0.1.
+  caddy:
+    image: caddy:2-alpine
+    profiles: [tls]
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes: [caddy_data:/data]
+    depends_on: [oncallalert]
+
+configs:
+  caddyfile:
+    content: |
+      ${DOMAIN:-localhost} {
+        reverse_proxy oncallalert:8080
+      }
+
+volumes:
+  postgres_data:
+  caddy_data:

@@ -1,0 +1,15 @@
+apiVersion: v1
+entries:
+  oncallalert:
+  - apiVersion: v2
+    appVersion: latest
+    created: "2026-11-21T00:57:16.451232309+05:30"
+    description: Self-hosted on-call alerting (server plus optional bundled PostgreSQL)
+    digest: a07d6632629a354a2aa7b29fa47d3fb3fdd6d00d12da901f43757681c98de9ee
+    home: https://oncallalert.dev
+    name: oncallalert
+    type: application
+    urls:
+    - https://oncallalert.github.io/oncallalert/oncallalert-0.1.0.tgz
+    version: 0.1.0
+generated: "2026-11-21T00:57:16.450046531+05:30"
